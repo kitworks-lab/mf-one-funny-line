@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -54,6 +54,22 @@ test("atomic emission is deterministic across repeated runs", async () => {
     assert.deepEqual(second, first);
     assert.equal(second.toString("utf8"), entry.text);
     assert.deepEqual((await readdir(join(directory, "nested"))).sort(), ["entry.txt"]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("emitted file is readable by other users", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "mf-entry-readable-"));
+  try {
+    const target = join(directory, "entry.txt");
+    await emitLine(entry.text, target);
+
+    assert.equal((await readFile(target, "utf8")), entry.text);
+    if (process.platform !== "win32") {
+      const { mode } = await stat(target);
+      assert.equal(mode & 0o444, 0o444);
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

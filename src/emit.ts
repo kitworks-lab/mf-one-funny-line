@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { open, mkdir, readFile, rename, rm } from "node:fs/promises";
+import { open, chmod, mkdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { validateLine } from "./validate.ts";
 
@@ -10,11 +10,12 @@ export async function emitLine(text: string, destination: string): Promise<void>
     throw new Error("encoded byte length changed before writing");
   }
 
-  await mkdir(dirname(destination), { recursive: true });
+  await mkdir(dirname(destination), { recursive: true, mode: 0o755 });
   const temporary = `${destination}.${process.pid}.${randomUUID()}.tmp`;
   let handle: Awaited<ReturnType<typeof open>> | undefined;
   try {
-    handle = await open(temporary, "wx", 0o600);
+    handle = await open(temporary, "wx", 0o644);
+    await chmod(temporary, 0o644);
     await handle.writeFile(bytes);
     await handle.sync();
     await handle.close();
